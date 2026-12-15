@@ -1,75 +1,37 @@
-# SidikTaut Extension
+# Sidiktaut Extension
 
-**SidikTaut Extension** adalah add on browser berbasis **Manifest V3** yang dirancang untuk memberikan perlindungan keamanan tautan secara *real-time*.
+Manifest V3 browser extension. Right-click a link to scan it, use the
+toolbar popup to scan the current page, or let it ask before scanning a
+newly opened page. Results come from the Sidiktaut backend.
 
-Ekstensi ini akan menganalisis link tanpa perlu repot buka tab/web baru, satset tanpa ribet
+## Install
 
----
+Release zips are on GitHub Releases. To install from source:
 
-## Fitur Utama
+1. Open `chrome://extensions`.
+2. Turn on Developer mode.
+3. Choose Load unpacked and select the `sidiktaut_ext` folder inside
+   this folder.
 
-1.  **Click it RIGHT?:** Klik kanan pada link apa saja di website -> Pilih **"SidikTaut: Scan Link Ini"**.
-2.  **Tanya untuk Scan:** Akan muncul pop up untuk scan link yang baru dibuka
-3.  **In WebPage Scan:** Akses cepat untuk scan link manual lewat ikon di toolbar browser.
+## Backend endpoint
 
----
+The extension calls https://yudhadevsec.pythonanywhere.com by default.
+For local backend work, change the endpoint in `background.js` and
+`popup.js` to http://127.0.0.1:5000 and add that origin to
+`host_permissions` in `manifest.json`. Do not ship a build with localhost
+permissions.
 
-## Konfigurasi Backend (WAJIB!)
+## Use
 
-Sebelum menginstall, kamu **wajib** mengatur kemana ekstensi ini harus menghubungi server (Backend).
-
-1.  Buka file `background.js` dan `popup.js` menggunakan text editor (VS Code/Notepad).
-2.  Cari baris kode paling atas yang bertuliskan **KONFIGURASI HYBRID**.
-3.  Ubah nilai variabel `IS_DEV` sesuai kondisi backend Anda:
-
-    * **Set `true`** → Jika Backend Python (`app.py`) berjalan di laptop kamu sendiri (**Localhost**).
-    * **Set `false`** → Jika Backend berjalan di Server Online (**PythonAnywhere**).
-
-    **Contoh Code:**
-    ```javascript
-    // Ganti true jika pakai localhost, false jika pakai server online
-    const IS_DEV = true; 
-    ```
-    *(Jangan lupa simpan perubahan file setelah diedit)*
-
----
-
-## Install di Chrome / Edge / Brave
-
-Karena ekstensi ini masih dalam tahap pengembangan (Developer Mode) dan belum ada di Web Store, instalasinya dilakukan secara manual:
-
-1.  Buka browser (Chrome/Edge).
-2.  Ketik **`chrome://extensions`** di address bar, lalu tekan Enter.
-3.  Aktifkan tombol **Developer mode** (Biasanya ada di pojok kanan atas).
-4.  Klik tombol **Load unpacked** (Muat yang belum dibuka).
-5.  Pilih **folder `extension`** ini (pilih foldernya, bukan filenya).
-6.  Selesai! Sidiktaut Extension akan muncul di toolbar browser kamu dan siap dipakai.
-
----
-
-## Cara Menggunakan
-
-### Cara 1: Scan Cepat (Click it RIGHT?)
-1.  Temukan link/tautan di website mana saja.
-2.  **Klik Kanan** pada link tersebut.
-3.  Pilih menu **🛡️ Scan Link Ini**.
-4.  Tunggu sebentar, hasil akan muncul lewat notifikasi.
-
-### Cara 2: In WebPage Scan (Popup)
-1.  Klik ikon ekstensi dan pilih **SidikTaut** di pojok kanan atas browser (di sebelah address bar).
-2.  Link dari tab yang sedang aktif akan otomatis terisi (atau ketik manual).
-3.  Klik tombol **SCAN SEKARANG**.
-
-### Cara 3: Tanya untuk scan (Popup)
-1.  Saat buka link baru akan muncul notifikasi **Verifikasi Keamanan** Klik scan
-2.  Dan tadaaa, hasil analisis akan muncul
----
+- Right-click a link and choose "Scan this link with Sidiktaut". The
+  result arrives as a notification with a details button.
+- Open the popup to scan the current tab or a pasted URL. The badge
+  shows whether the backend is reachable.
+- The page prompt can be turned off in the popup settings.
 
 ## Troubleshooting
 
-* **Error "Failed to fetch" / "Network Error":**
-    * Pastikan Backend Python (`app.py`) sudah dijalankan.
-    * Pastikan konfigurasi `IS_DEV` di file `background.js` sudah benar (`true` untuk localhost).
-* **Menu Klik Kanan tidak muncul:**
-    * Coba reload ekstensi di halaman `chrome://extensions` (klik ikon panah memutar).
-    * Refresh halaman web yang sedang Anda buka.
+- "Could not reach the scan server": the backend is down, expired, or
+  your connection is offline. Check the backend health endpoint.
+- The right-click menu is missing: reload the extension on
+  `chrome://extensions`, then refresh the page.

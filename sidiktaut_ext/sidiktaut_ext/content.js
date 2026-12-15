@@ -1,21 +1,16 @@
-/**
- * SIDIKTAUT CONTENT SCRIPT (FINAL VERSION - TABS & ANTI-ERROR)
- * Features:
- * 1. Tampilan Mirip Web Dashboard (Tabs: Malicious, Clean, Undetected)
- * 2. Auto-Retry jika Service Worker tidur (Fix Error Scan)
- * 3. Style Modern (Card, Shadow, clean fonts)
- */
+// Sidiktaut content script: ask before scanning prompt and detail overlay.
+// Retries once when the service worker was asleep.
 
-// --- 1. INISIALISASI ---
+// Page check prompt setup
 (async function init() {
   if (window.self !== window.top) return;
-  
-  // Cek validitas URL (Hanya http/https)
+
+  // Only http and https pages can be scanned.
   const url = window.location.href;
   if (!url.startsWith("http://") && !url.startsWith("https://")) return;
 
   try {
-    // Cek koneksi ekstensi
+    // The extension context can be invalid after a reload.
     if (!chrome.runtime?.id) return;
 
     const settings = await chrome.storage.sync.get(["sidik_ask_scan", "sidik_auto_scan"]);
@@ -27,18 +22,18 @@
       setTimeout(injectAskPopup, 1500);
     }
   } catch (e) {
-    // Silent fail jika context invalid
+    // Fail quietly when the extension context is gone.
   }
 })();
 
-// --- 2. LISTENER DARI BACKGROUND ---
+// Messages from the background worker
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "SHOW_DETAIL_OVERLAY") {
     showDetailOverlay(request.data);
   }
 });
 
-// --- 3. UTILS: SHADOW DOM ---
+// Shadow DOM keeps page styles out of the prompt.
 function getOrCreateShadow() {
   let container = document.getElementById("sidiktaut-root");
   if (!container) {
@@ -47,26 +42,26 @@ function getOrCreateShadow() {
     document.body.appendChild(container);
     const shadow = container.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = getStyles(); // Mengambil CSS dari fungsi di bawah
+    style.textContent = getStyles();
     shadow.appendChild(style);
     return shadow;
   }
   return container.shadowRoot;
 }
 
-// --- 4. POPUP TANYA (TOAST KECIL) ---
+// Ask before scanning prompt
 function injectAskPopup() {
   if (document.getElementById("sidiktaut-root")) return;
   if (!chrome.runtime?.id) return;
 
   const shadow = getOrCreateShadow();
-  
+
   let iconUrl = "";
   try { iconUrl = chrome.runtime.getURL("icon.png"); } catch(e) { return; }
 
   const wrapper = document.createElement("div");
-  wrapper.className = "st-toast"; 
-  
+  wrapper.className = "st-toast";
+
   wrapper.innerHTML = `
     <div class="st-toast-main">
         <div class="st-toast-content">
@@ -74,8 +69,8 @@ function injectAskPopup() {
             <img src="${iconUrl}" alt="ST">
           </div>
           <div class="st-toast-text">
-            <h4 class="st-font-bold" id="toastTitle">Verifikasi Keamanan</h4>
-            <p class="st-text-xs st-text-muted" id="toastDesc">Scan halaman ini sekarang?</p>
+            <h4 class="st-font-bold" id="toastTitle">Link check</h4>
+            <p class="st-text-xs st-text-muted" id="toastDesc">Scan this page now?</p>
           </div>
         </div>
         <div class="st-toast-actions">
@@ -84,7 +79,7 @@ function injectAskPopup() {
         </div>
     </div>
     <div class="st-toast-footer">
-        <button id="btnNever" class="st-link-tiny">Jangan tanya lagi untuk situs manapun</button>
+        <button id="btnNever" class="st-link-tiny">Do not ask again on any site</button>
     </div>
   `;
 
@@ -108,56 +103,56 @@ function injectAskPopup() {
   };
 
   ui.btnClose.onclick = closeToast;
-  
+
   ui.btnNever.onclick = () => {
       try {
           chrome.storage.sync.set({ sidik_ask_scan: false }, closeToast);
       } catch (e) { closeToast(); }
   };
-  
-  // --- LOGIC SCAN ANTI-ERROR (PENTING!) ---
+
+  // Scan request with one retry for a sleeping service worker
   ui.btnScan.onclick = () => {
-    // 1. Cek Koneksi Internet
+
     if (!navigator.onLine) {
       ui.title.textContent = "Offline";
       ui.title.style.color = "#ef4444";
-      ui.desc.textContent = "Cek koneksi internet Anda.";
+      ui.desc.textContent = "Check your internet connection.";
       return;
     }
 
-    // 2. Cek Koneksi Ekstensi (INI BIANG KEROK ERROR)
+    // A reloaded extension leaves old content scripts behind.
     if (!chrome.runtime?.id) {
-        ui.title.textContent = "Terputus";
+        ui.title.textContent = "Disconnected";
         ui.title.style.color = "#ef4444";
-        ui.desc.textContent = "Koneksi usang. Mohon refresh halaman.";
+        ui.desc.textContent = "The extension was reloaded. Refresh this page.";
         ui.btnScan.textContent = "Refresh Page";
-        ui.btnScan.onclick = () => window.location.reload(); // Tombol berubah fungsi jadi Refresh
+        ui.btnScan.onclick = () => window.location.reload();
         return;
     }
 
     ui.btnScan.textContent = "Loading...";
     ui.btnScan.disabled = true;
-    ui.btnNever.style.display = "none"; 
+    ui.btnNever.style.display = "none";
 
-    // Kirim pesan ke Background
+
     try {
         chrome.runtime.sendMessage({ action: "REQUEST_SCAN", url: window.location.href }, (response) => {
-            
-            // 1. DETEKSI BACKGROUND MATI (Runtime Error)
+
+            // The service worker may have been asleep.
             if (chrome.runtime.lastError) {
                 console.warn("Service Worker Sleep, Retrying...", chrome.runtime.lastError);
-                ui.title.textContent = "Menghubungkan...";
-                
-                // COBA LAGI SETELAH 1 DETIK (Membangunkan Service Worker)
+                ui.title.textContent = "Connecting...";
+
+                // Retry once after a second to wake the service worker.
                 setTimeout(() => {
                     try {
                         chrome.runtime.sendMessage({ action: "REQUEST_SCAN", url: window.location.href }, (retryRes) => {
                             if (retryRes && retryRes.success) {
                                 showDetailOverlay(retryRes.data);
                             } else {
-                                ui.title.textContent = "Gagal";
+                                ui.title.textContent = "Scan failed";
                                 ui.title.style.color = "#ef4444";
-                                ui.desc.textContent = "Sistem sibuk/error. Coba reload halaman.";
+                                ui.desc.textContent = "The scan service did not respond. Reload the page and try again.";
                                 ui.btnScan.textContent = "Reload";
                                 ui.btnScan.disabled = false;
                                 ui.btnScan.onclick = () => window.location.reload();
@@ -171,35 +166,35 @@ function injectAskPopup() {
                 return;
             }
 
-            // 2. DETEKSI ERROR API
+
             if (!response || !response.success) {
-                ui.title.textContent = "Gagal";
+                ui.title.textContent = "Scan failed";
                 ui.title.style.color = "#ef4444";
-                ui.desc.textContent = response?.error || "Server sibuk.";
-                ui.btnScan.textContent = "Tutup";
+                ui.desc.textContent = response?.error || "The scan server did not respond.";
+                ui.btnScan.textContent = "Close";
                 ui.btnScan.disabled = false;
                 ui.btnScan.onclick = closeToast;
                 return;
             }
 
-            // 3. SUKSES
+
             showDetailOverlay(response.data);
         });
     } catch (e) {
         ui.title.textContent = "Error";
-        ui.desc.textContent = "Koneksi terputus. Refresh halaman.";
+        ui.desc.textContent = "Connection lost. Refresh this page.";
         ui.btnScan.textContent = "Refresh";
         ui.btnScan.onclick = () => window.location.reload();
     }
   };
 }
 
-// --- 5. OVERLAY DETAIL (MODAL BESAR DENGAN TABS) ---
+// Detail overlay
 function showDetailOverlay(data) {
   const shadow = getOrCreateShadow();
-  
-  // Bersihkan elemen lama
-  const oldWrapper = shadow.querySelector(".st-overlay-backdrop"); 
+
+  // Remove any previous overlay.
+  const oldWrapper = shadow.querySelector(".st-overlay-backdrop");
   const oldToast = shadow.querySelector(".st-toast");
   if (oldWrapper) oldWrapper.remove();
   if (oldToast) oldToast.remove();
@@ -208,39 +203,39 @@ function showDetailOverlay(data) {
   const harmless = data.harmless || 0;
   const undetected = data.undetected || 0;
 
-  // --- RENDER LIST SESUAI KATEGORI (TABS) ---
+
   const renderList = (category) => {
       const listContainer = shadow.getElementById('listContainer');
       if (!listContainer) return;
 
       if (!data.details || data.details.length === 0) {
-          listContainer.innerHTML = `<div class="st-empty-state">Tidak ada data detail.</div>`;
+          listContainer.innerHTML = `<div class="st-empty-state">No detail data available.</div>`;
           return;
       }
 
-      // Filter Data berdasarkan Tab
+
       const filtered = data.details.filter(v => {
           const res = (v.result || "unknown").toLowerCase();
           const isBad = ["malicious", "phishing", "malware", "suspicious"].some(k => res.includes(k));
           const isClean = ["clean", "harmless", "safe"].some(k => res.includes(k));
-          
-          if (category === 'malicious') return isBad; 
-          if (category === 'harmless') return isClean; 
-          if (category === 'undetected') return !isBad && !isClean; 
+
+          if (category === 'malicious') return isBad;
+          if (category === 'harmless') return isClean;
+          if (category === 'undetected') return !isBad && !isClean;
           return true;
       });
 
       if (filtered.length === 0) {
-          listContainer.innerHTML = `<div class="st-empty-state">Aman. Tidak ada deteksi di kategori ini.</div>`;
+          listContainer.innerHTML = `<div class="st-empty-state">No detections in this category.</div>`;
           return;
       }
 
-      // Render HTML List (Style Rapi Lurus ke Bawah)
+
       listContainer.innerHTML = filtered.map(v => {
           const res = (v.result || "Unknown").toLowerCase();
           const isBad = ["malicious", "phishing", "malware", "suspicious"].some(k => res.includes(k));
           const isClean = ["clean", "harmless", "safe"].some(k => res.includes(k));
-          
+
           let rowClass = "row-default";
           let iconHtml = `<span class="st-icon-gray">?</span>`;
           let textClass = "text-gray";
@@ -248,13 +243,13 @@ function showDetailOverlay(data) {
 
           if (isBad) {
               rowClass = "row-danger";
-              // Icon Merah
+
               iconHtml = `<svg class="st-icon-danger" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
               textClass = "text-danger";
               badgeClass = "badge-danger";
           } else if (isClean) {
               rowClass = "row-safe";
-              // Icon Hijau
+
               iconHtml = `<svg class="st-icon-safe" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
               textClass = "text-safe";
               badgeClass = "badge-safe";
@@ -275,15 +270,15 @@ function showDetailOverlay(data) {
   };
 
   const wrapper = document.createElement("div");
-  wrapper.className = "st-overlay-backdrop"; 
-  
-  // HTML STRUKTUR (DENGAN TOMBOL TABS)
+  wrapper.className = "st-overlay-backdrop";
+
+
   wrapper.innerHTML = `
     <div class="st-modal">
         <div class="st-modal-header">
             <div class="st-modal-title-group">
                 <svg class="st-icon-shield" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                <h3>Detail Analisis</h3>
+                <h3>Analysis detail</h3>
             </div>
             <button id="btnCloseDetail" class="st-btn-close">&times;</button>
         </div>
@@ -310,7 +305,7 @@ function showDetailOverlay(data) {
 
   shadow.appendChild(wrapper);
 
-  // --- LOGIC CLICK TABS ---
+
   const tabMal = shadow.getElementById('tabMalicious');
   const tabSafe = shadow.getElementById('tabHarmless');
   const tabUn = shadow.getElementById('tabUndetected');
@@ -325,7 +320,7 @@ function showDetailOverlay(data) {
   tabSafe.onclick = () => switchTab(tabSafe, 'harmless');
   tabUn.onclick = () => switchTab(tabUn, 'undetected');
 
-  // Default Tab Logic: Tampilkan Malicious jika ada, kalau tidak Clean
+  // Start on the malicious tab when there are detections.
   if (malicious > 0) {
       renderList('malicious');
   } else {
@@ -340,43 +335,43 @@ function showDetailOverlay(data) {
           if(root) root.remove();
       }, 200);
   };
-  
+
   shadow.getElementById("btnCloseDetail").onclick = closeFunc;
-  wrapper.onclick = (e) => { 
+  wrapper.onclick = (e) => {
       if (e.target === wrapper) closeFunc();
   };
 }
 
-// --- 6. CSS LENGKAP (Styling User + Fixes) ---
+// Overlay styles
 function getStyles() {
   return `
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
     * { box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; }
-    
-    @keyframes slideInRight { 
-        from { transform: translateX(50px); opacity: 0; } 
-        to { transform: translateX(0); opacity: 1; } 
+
+    @keyframes slideInRight {
+        from { transform: translateX(50px); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
     }
 
     /* TOAST */
-    .st-toast { 
-        position: fixed; top: 24px; right: 24px; z-index: 2147483647; 
-        background: #ffffff; width: 340px; border-radius: 16px; 
-        padding: 16px; box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.15); 
+    .st-toast {
+        position: fixed; top: 24px; right: 24px; z-index: 2147483647;
+        background: #ffffff; width: 340px; border-radius: 16px;
+        padding: 16px; box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.15);
         border: 1px solid #f3f4f6;
         display: flex; flex-direction: column; gap: 12px;
         animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         transition: all 0.3s ease;
     }
-    
+
     .st-toast-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .st-toast-content { display: flex; align-items: center; gap: 12px; flex: 1; }
     .st-toast-icon { width: 38px; height: 38px; background: #eff6ff; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .st-toast-icon img { width: 22px; height: 22px; }
     .st-toast-text h4 { margin: 0; font-size: 14px; font-weight: 700; color: #111827; }
     .st-toast-text p { margin: 2px 0 0; font-size: 12px; color: #6b7280; line-height: 1.3; }
-    
+
     .st-toast-actions { display: flex; align-items: center; gap: 8px; }
     .st-toast-footer { border-top: 1px solid #f3f4f6; padding-top: 8px; text-align: center; }
     .st-link-tiny { background: none; border: none; font-size: 11px; color: #9ca3af; cursor: pointer; text-decoration: none; transition: 0.2s; }
@@ -389,18 +384,18 @@ function getStyles() {
     .st-btn-icon-sm:hover { color: #4b5563; }
 
     /* OVERLAY BACKDROP */
-    .st-overlay-backdrop { 
-        position: fixed; top: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; 
-        background: rgba(0,0,0,0.1); z-index: 9999999; 
-        display: flex; justify-content: flex-end; align-items: flex-start; 
+    .st-overlay-backdrop {
+        position: fixed; top: 0; right: 0; bottom: 0; width: 100vw; height: 100vh;
+        background: rgba(0,0,0,0.1); z-index: 9999999;
+        display: flex; justify-content: flex-end; align-items: flex-start;
         padding: 24px; transition: 0.2s;
     }
 
     /* MODAL */
-    .st-modal { 
-        background: #ffffff; width: 400px; max-height: 90vh; 
-        border-radius: 24px; display: flex; flex-direction: column; 
-        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.25); 
+    .st-modal {
+        background: #ffffff; width: 400px; max-height: 90vh;
+        border-radius: 24px; display: flex; flex-direction: column;
+        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.25);
         animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         border: 1px solid #e5e7eb;
     }
@@ -417,16 +412,16 @@ function getStyles() {
     .st-stat-pill { background: #f9fafb; border: 1px solid #f3f4f6; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; font-size: 11px; font-weight: 600; color: #6b7280; transition: all 0.2s; }
     .st-stat-pill:hover { background: #f3f4f6; border-color: #e5e7eb; }
     .st-stat-count { font-size: 15px; font-weight: 800; color: #1f2937; margin-top: 4px; }
-    
+
     .pill-active { background: #fff1f2; border-color: #ffe4e6; color: #e11d48; }
     .pill-active .st-stat-count { color: #be123c; }
 
     /* LIST CONTENT */
-    .st-modal-body { 
-        flex: 1; overflow-y: auto; padding: 18px 24px; 
+    .st-modal-body {
+        flex: 1; overflow-y: auto; padding: 18px 24px;
         background: #fff; display: flex; flex-direction: column; gap: 8px;
         border-radius: 0 0 24px 24px;
-        border-top: 1px solid #f3f4f6; 
+        border-top: 1px solid #f3f4f6;
     }
 
     .st-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; width: 100%; border-radius: 12px; border: 1px solid transparent; transition: 0.2s; }

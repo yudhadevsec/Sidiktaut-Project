@@ -1,42 +1,40 @@
-# 💻 SidikTaut CLI - Terminal Link Forensic Tool
+# Sidiktaut Backend
 
-**SidikTaut CLI** adalah versi command-line interface dari ekosistem SidikTaut. Alat ini dirancang untuk *Cyber Security Researcher* atau *System Administrator* yang membutuhkan analisis link cepat, mendalam, dan bisa disimpan ke dalam file log (Forensic Report).
+Flask API that checks links. It traces redirects with an SSRF guard on
+every hop, asks VirusTotal for detections, and adds whois, HTTPS
+certificate, and typosquatting data.
 
-![Python](https://img.shields.io/badge/Python-3.x-blue?style=for-the-badge&logo=python)
-![VirusTotal](https://img.shields.io/badge/API-VirusTotal_v3-blue?style=for-the-badge)
-![License](https://img.shields.io/badge/License-Open_Source-green?style=for-the-badge)
+## Endpoints
 
-## 🚀 Fitur Unggulan
+- `GET /` and `GET /health`: health check. Returns
+  `{"status": "ok", "service": "sidiktaut-backend"}`.
+- `POST /scan` with JSON `{"url": "example.com"}`: scan result, or
+  `{"status": "pending", ...}` when VirusTotal has not analyzed the URL
+  yet. Clients should retry after a few seconds.
 
-* **🕵️‍♂️ Redirect Tracer:** Melacak jalur redirect (URL pendek/hidden) hingga ke tujuan akhir sebelum di-scan.
-* **📝 Forensic Logging:** Menyimpan hasil analisis lengkap ke dalam file teks (`.txt`) untuk dokumentasi.
-* **📊 Detailed Vendor Report:** Menampilkan detail deteksi dari setiap vendor antivirus.
-* **🔄 Interactive & Argument Mode:** Bisa dijalankan interaktif (menu) atau sekali jalan (argument).
-* **✨ Beautiful UI:** Tampilan terminal berwarna menggunakan `colorama`.
+The response includes one `reputation` score: 100 is clean, lower is
+worse. Clients show risk as 100 minus reputation.
 
-## 🛠️ Instalasi
+## Run locally
 
-1.  **Clone Repository**
-    ```bash
-    git clone [https://github.com/USERNAME_KAMU/Sidiktaut-Project.git](https://github.com/USERNAME_KAMU/Sidiktaut-Project.git)
-    cd Sidiktaut-Project/sidiktaut_cli
-    ```
-
-2.  **Install Dependencies**
-    ```bash
-    pip install -r requirements.txt
-    ```
-    *(Atau install manual: `pip install requests python-dotenv colorama`)*
-
-3.  **Konfigurasi API Key**
-    Buat file `.env` di folder yang sama dengan script:
-    ```env
-    VT_API_KEY=masukkan_api_key_virustotal_kamu
-    ```
-
-## 📖 Cara Penggunaan
-
-### 1. Mode Interaktif (Menu)
-Cukup jalankan script tanpa argumen:
 ```bash
-python sidiktaut.py
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # set VT_API_KEY in .env
+python app.py
+```
+
+## Environment variables
+
+`VT_API_KEY` is required. `FLASK_ENV=production` on the server.
+`ALLOWED_ORIGINS` is a comma separated CORS list and defaults to the
+Vercel site in production. Add `chrome-extension://<extension-id>` after
+publishing the extension. `FLASK_DEBUG` and `PORT` are for local runs.
+
+## Limits
+
+Rate limiting uses in memory storage. Limits reset on restart and are not
+shared between workers, which is acceptable on the free tier and wrong at
+scale. The SSRF guard checks DNS before each request, but the HTTP client
+resolves again, so DNS rebinding is not fully closed.

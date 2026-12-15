@@ -16,7 +16,7 @@
 
       <div class="actions">
         <span id="statusBadge" class="badge">READY</span>
-        <button id="themeBtn" class="theme-btn" title="Ganti Tema">
+        <button id="themeBtn" class="theme-btn" title="Toggle theme">
           </button>
       </div>
     </div>
@@ -24,18 +24,18 @@
     <label for="urlInput" class="label">Target URL</label>
     <input id="urlInput" placeholder="http://example.com" />
 
-    <button id="scanBtn" class="primary">SCAN SEKARANG</button>
+    <button id="scanBtn" class="primary">Scan now</button>
 
     <div id="resultArea" class="hidden">
       <div class="result-header">
         <div>
-           <p class="score"><span id="scoreText">0</span> Deteksi</p>
-           <p id="verdictText" class="verdict">Menganalisis...</p>
+           <p class="score"><span id="scoreText">0</span> detections</p>
+           <p id="verdictText" class="verdict">Scanning...</p>
         </div>
       </div>
 
       <div class="vendor-section">
-        <h4 class="vendor-title">🔍 Detail Analisis (VirusTotal)</h4>
+        <h4 class="vendor-title">Analysis detail (VirusTotal)</h4>
         <div id="vendorList" class="vendor-list">
           </div>
       </div>
@@ -44,15 +44,15 @@
     <p id="errorMsg" class="error hidden"></p>
 
     <div class="settings">
-      <h4>Pengaturan</h4>
+      <h4>Settings</h4>
       <label class="setting-row">
-        <span>Tanya sebelum scan (Pop-up)</span>
+        <span>Ask before scanning a page</span>
         <input type="checkbox" id="askScanToggle">
       </label>
     </div>
 
     <div class="footer">
-      <a href="https://sidiktaut.vercel.app" target="_blank">Buka Dashboard →</a>
+      <a href="https://sidiktaut.vercel.app" target="_blank" rel="noreferrer">Open dashboard</a>
     </div>
 
   </div>

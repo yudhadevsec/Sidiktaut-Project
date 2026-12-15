@@ -1,43 +1,34 @@
-// FILE: src/types/types.ts
-
 export interface ScanResponse {
   status?: string;
-  url?: string;         // URL Akhir (Final Destination)
-  original_url?: string; // Tambahan: URL Awal yang diinput user
-  
-  // Tambahan: Data Jalur Redirect (Trace)
+  message?: string;
+  url?: string;
+  final_dest?: string;
+  original_url?: string;
   redirects?: Array<{
     status: number | string;
     url: string;
   }>;
-
   malicious: number;
   harmless: number;
   suspicious: number;
   undetected: number;
   total_scans: number;
+  // Server reputation score: 100 is clean, lower is worse.
+  // The UI shows risk as 100 minus reputation, one score everywhere.
   reputation: number;
   sha256?: string;
-  
   error?: string;
-  
-  // Info Whois
-  // Update: age_days bisa string "Unknown" jika gagal parsing
   whois?: {
-    age_days: number | string; 
+    age_days: number | string;
     created_date: string;
     registrar: string;
   } | null;
-
-  // Fitur Lanjutan (SSL & Typosquatting)
   ssl_info?: {
     valid: boolean;
     issuer: string;
     days_left: number;
   } | null;
   typosquatting?: string | null;
-
-  // Detail tiap engine antivirus
   details?: Array<{
     engine_name: string;
     category: string;
@@ -48,7 +39,7 @@ export interface ScanResponse {
 export interface NavItem {
   id: string;
   label: string;
-  icon: any; 
+  icon: any;
   group?: string;
 }
 

@@ -17,20 +17,32 @@ import ipaddress
 import ssl
 import difflib
 
-# 1. Matikan Warning SSL (Penting untuk scanning situs malware)
+# Redirect tracing reads pages that may have broken TLS. Warnings stay off
+# so scan logs stay readable. Certificate checks run separately in get_ssl_info.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-# Load env variables
 load_dotenv()
 
 app = Flask(__name__)
 
-# ==============================================================================
-# CONFIG
-# ==============================================================================
 IS_PRODUCTION = os.getenv("FLASK_ENV") == "production"
-ALLOWED_ORIGINS = ["https://sidiktaut.vercel.app"] if IS_PRODUCTION else "*"
-CORS(app, resources={r"/*": {"origins": ALLOWED_ORIGINS}})
+
+
+def allowed_origins():
+    # ALLOWED_ORIGINS is a comma separated list, for example
+    # "https://sidiktaut.vercel.app,chrome-extension://<extension-id>".
+    # The extension id only exists after publishing, so add it then.
+    # Extension fetches with host permissions are not blocked by CORS, but
+    # listing the origin keeps browser based clients working too.
+    raw = os.getenv("ALLOWED_ORIGINS", "").strip()
+    if raw:
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
+    if IS_PRODUCTION:
+        return ["https://sidiktaut.vercel.app"]
+    return ["*"]
+
+
+CORS(app, resources={r"/*": {"origins": allowed_origins()}})
 
 limiter = Limiter(
     get_remote_address,
@@ -39,7 +51,7 @@ limiter = Limiter(
     storage_uri="memory://"
 )
 
-VT_API_KEY = os.getenv("VT_API_KEY") 
+VT_API_KEY = os.getenv("VT_API_KEY")
 VT_URL = "https://www.virustotal.com/api/v3/urls"
 
 HEADERS_UA = {
@@ -49,52 +61,45 @@ HEADERS_UA = {
     'Upgrade-Insecure-Requests': '1'
 }
 
-# ==============================================================================
-# SECURITY LOGIC (SSRF PROTECTION)
-# ==============================================================================
-
 def is_safe_target(url):
-    """
-    Fungsi Satpam Galak: Cek apakah IP tujuan aman (Bukan Localhost/Private IP).
+    """Return True only when the host resolves to a public IP address.
+
+    This is the SSRF guard. It runs for the submitted URL and again for
+    every redirect hop.
     """
     try:
-        # 1. Bersihkan URL
         url = url.strip()
-        
-        # Ambil hostname
+
         parsed = urlparse(url)
         hostname = parsed.hostname
 
-        # Fallback jika urlparse gagal
+        # Bare domains have no scheme, so urlparse puts them in the path.
         if not hostname:
             if "://" not in url:
                 temp_url = "http://" + url
                 hostname = urlparse(temp_url).hostname
-        
-        if not hostname:
-            return False 
 
-        # 2. Blokir 'localhost' string
-        if hostname.lower() == 'localhost':
-            print(f"[SECURITY BLOCK] Domain Localhost terdeteksi.")
+        if not hostname:
             return False
 
-        # 3. Resolve ke IP Address
+        if hostname.lower() == 'localhost':
+            print("[SECURITY BLOCK] localhost target rejected.")
+            return False
+
         try:
             ip_str = socket.gethostbyname(hostname)
         except:
-            print(f"[SECURITY BLOCK] Gagal resolve DNS: {hostname}")
+            print(f"[SECURITY BLOCK] DNS lookup failed: {hostname}")
             return False
 
-        # 4. Cek IP Private
         ip = ipaddress.ip_address(ip_str)
         if ip.is_private or ip.is_loopback or ip.is_link_local:
-            print(f"[SECURITY BLOCK] IP Private terdeteksi: {hostname} -> {ip}")
+            print(f"[SECURITY BLOCK] Non-public IP rejected: {hostname} -> {ip}")
             return False
-            
+
         return True
     except Exception as e:
-        print(f"[SECURITY ERROR] Validasi gagal total: {e}")
+        print(f"[SECURITY ERROR] Target validation failed: {e}")
         return False
 
 def is_safe_url(url):
@@ -109,10 +114,6 @@ def resolve_protocol(raw_url):
         return raw_url
     return f"http://{raw_url}"
 
-# ==============================================================================
-# ADVANCED SECURITY FEATURES
-# ==============================================================================
-
 POPULAR_DOMAINS = [
     'facebook.com', 'google.com', 'instagram.com', 'twitter.com', 'x.com',
     'whatsapp.com', 'netflix.com', 'paypal.com', 'apple.com', 'microsoft.com',
@@ -124,10 +125,9 @@ def check_typosquatting(domain):
     domain = domain.lower().replace("www.", "")
     for pop in POPULAR_DOMAINS:
         if domain == pop:
-            return None # Bukan typo, tapi domain aslinya
-        # Hitung kemiripan
+            return None  # The real domain, not a lookalike.
         similarity = difflib.SequenceMatcher(None, domain, pop).ratio()
-        if similarity > 0.85: # Ambang batas kemiripan
+        if similarity > 0.85:
             return pop
     return None
 
@@ -160,22 +160,22 @@ def trace_redirects(url):
     session.cookies.clear()
     chain = []
     current_url = url
-    
+
     for _ in range(8):
         try:
-            # CEK SECURITY TIAP LOMPATAN
+            # Re-check every hop, a public URL can redirect inward.
             if not is_safe_target(current_url):
                 chain.append({"status": 403, "url": "BLOCKED_LOCAL_IP_ACCESS"})
                 break
 
             response = session.get(current_url, timeout=5, allow_redirects=False, verify=False)
             chain.append({"status": response.status_code, "url": current_url})
-            
+
             next_url = None
             if 300 <= response.status_code < 400:
                 next_url = response.headers.get('Location')
             else:
-                # Cek meta refresh / JS redirect
+                # Some shorteners redirect with a meta refresh tag.
                 content_type = response.headers.get('Content-Type', '').lower()
                 if 'text/html' in content_type:
                     content = response.text.lower()
@@ -189,7 +189,7 @@ def trace_redirects(url):
                 if not next_url.startswith('http'): next_url = urljoin(current_url, next_url)
                 if next_url == current_url: break
                 current_url = next_url
-                continue 
+                continue
             break
         except Exception as e:
             break
@@ -199,46 +199,51 @@ def trace_redirects(url):
     if final_dest == "BLOCKED_LOCAL_IP_ACCESS" and len(chain) > 1: final_dest = chain[-2]['url']
     return final_dest, chain
 
+@app.route('/', methods=['GET'])
+@app.route('/health', methods=['GET'])
+def health():
+    return jsonify({"status": "ok", "service": "sidiktaut-backend"})
+
+
 @app.route('/scan', methods=['POST'])
 @limiter.limit("20 per minute")
 def scan_url():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     raw_input = data.get('url')
+    if not isinstance(raw_input, str):
+        return jsonify({"error": "URL is required"}), 400
 
     if not raw_input: return jsonify({"error": "URL is required"}), 400
-    if not is_safe_url(raw_input): return jsonify({"error": "Invalid URL format!"}), 400
-    
+    if not is_safe_url(raw_input): return jsonify({"error": "Invalid URL format"}), 400
+
     target_url = resolve_protocol(raw_input)
 
-    # CEK SECURITY SSRF (CRITICAL)
     if not is_safe_target(target_url):
-        print(f"[BLOCKED] Percobaan scan dilarang ke: {target_url}")
-        return jsonify({"error": "Access Denied: Scanning Local/Private IP is forbidden."}), 403
+        print(f"[BLOCKED] Scan target rejected: {target_url}")
+        return jsonify({"error": "Scanning local or private IP addresses is not allowed"}), 403
 
-    # VIRUSTOTAL API
     api_key = VT_API_KEY
-    if not api_key: return jsonify({"error": "Server Configuration Error"}), 500
+    if not api_key: return jsonify({"error": "Server is not configured"}), 500
 
     try:
         final_dest, redirect_chain = trace_redirects(target_url)
-        
-        # Encoding URL untuk VT
+
+        # VirusTotal identifies a URL by its base64url encoding.
         url_id_api = base64.urlsafe_b64encode(target_url.encode()).decode().strip("=")
         headers = {"x-apikey": api_key}
-        
+
         try:
             vt_response = requests.get(f"{VT_URL}/{url_id_api}", headers=headers, timeout=10)
         except:
-            return jsonify({"error": "Koneksi ke VirusTotal Gagal"}), 503
+            return jsonify({"error": "Could not reach VirusTotal"}), 503
 
         if vt_response.status_code == 404:
             requests.post(VT_URL, data={"url": target_url}, headers=headers, timeout=10)
-            return jsonify({"status": "pending", "message": "Analyzing...", "redirects": redirect_chain})
-            
-        if vt_response.status_code >= 400:
-            return jsonify({"error": f"API Error: {vt_response.status_code}"}), vt_response.status_code
+            return jsonify({"status": "pending", "message": "Analysis pending", "url": target_url, "final_dest": final_dest, "redirects": redirect_chain})
 
-        # Parsing Data Response
+        if vt_response.status_code >= 400:
+            return jsonify({"error": f"VirusTotal returned an error ({vt_response.status_code})"}), 502
+
         data = vt_response.json().get('data', {}).get('attributes', {})
         stats = data.get('last_analysis_stats', {})
         results = data.get('last_analysis_results', {})
@@ -248,11 +253,11 @@ def scan_url():
         suspicious = stats.get('suspicious', 0)
         harmless = stats.get('harmless', 0)
         undetected = stats.get('undetected', 0)
-        
-        trust_score = 100 - (malicious * 20) - (suspicious * 10) if total > 0 else 0
-        if trust_score < 0: trust_score = 0
 
-        # Whois Lookup
+        # One score for every client: 100 is clean, lower is worse.
+        # The web UI shows risk as 100 minus this reputation score.
+        trust_score = max(0, 100 - (malicious * 20) - (suspicious * 10)) if total > 0 else 0
+
         whois_data = None
         domain = target_url.replace("https://", "").replace("http://", "").split('/')[0]
         try:
@@ -265,7 +270,6 @@ def scan_url():
             }
         except: pass
 
-        # SSL & Typo-squatting
         ssl_data = get_ssl_info(domain)
         typo_match = check_typosquatting(domain)
 
@@ -279,9 +283,7 @@ def scan_url():
             "undetected": undetected,
             "total_scans": total,
             "reputation": trust_score,
-            # --- FIX: Mengirim SHA256 agar Frontend tidak N/A ---
-            "sha256": data.get("last_http_response_content_sha256"), 
-            # ----------------------------------------------------
+            "sha256": data.get("last_http_response_content_sha256"),
             "whois": whois_data,
             "ssl_info": ssl_data,
             "typosquatting": typo_match,
@@ -289,7 +291,7 @@ def scan_url():
         })
 
     except Exception as e:
-        print(f"[ERROR SYSTEM] {e}") 
+        print(f"[ERROR] Scan failed: {e}")
         return jsonify({"error": "Internal Server Error"}), 500
 
 if __name__ == '__main__':

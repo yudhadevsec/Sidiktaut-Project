@@ -1,12 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import './index.css';
 
 const rootElement = document.getElementById('root');
 
-// Cek root element biar gak error
 if (!rootElement) {
-  throw new Error("Gagal nemu div root di index.html");
+  throw new Error("Root element not found in index.html");
 }
 
 const root = ReactDOM.createRoot(rootElement);

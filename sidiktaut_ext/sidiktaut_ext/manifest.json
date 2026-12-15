@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "SidikTaut Extension- Link Analyzer",
+  "name": "Sidiktaut Link Analyzer",
   "version": "0.1",
-  "description": "Ekstensi ringan untuk Chrome atau browser favoritmu. Analisis Satset tanpa Ribet.",
+  "description": "Check a link before you open it: redirects, domain age, HTTPS, and VirusTotal detections.",
   "permissions": [
     "activeTab",
     "tabs",
@@ -13,8 +13,7 @@
   ],
   "host_permissions": [
     "https://yudhadevsec.pythonanywhere.com/*",
-    "http://127.0.0.1:5000/*",
-    "http://localhost:5000/*",
+    "https://sidiktaut.vercel.app/*",
     "<all_urls>"
   ],
   "background": {
@@ -22,8 +21,12 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     }
@@ -37,8 +40,12 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["icon.png"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "icon.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ]
 }

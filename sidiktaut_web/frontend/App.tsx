@@ -3,7 +3,6 @@ import { LayoutDashboard, Globe, Terminal, Users, Menu, X, Sun, Moon, Loader2, I
 import Scanner from './components/Scanner';
 import ConnectionIdentity from './components/ConnectionIdentity';
 
-// LAZY LOADING KOMPONEN HALAMAN
 const BrowserView = lazy(() => import('./components/StaticViews').then(m => ({ default: m.BrowserView })));
 const CliView = lazy(() => import('./components/StaticViews').then(m => ({ default: m.CliView })));
 const TeamView = lazy(() => import('./components/StaticViews').then(m => ({ default: m.TeamView })));
@@ -14,10 +13,8 @@ export default function App() {
    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
    const [activeView, setActiveView] = useState('dashboard');
 
-   // State untuk animasi Navbar Slide Up
    const [hideMobileNav, setHideMobileNav] = useState(false);
 
-   // Logika DARK MODE
    const [darkMode, setDarkMode] = useState(() => {
       if (typeof window !== 'undefined') {
          const savedTheme = localStorage.getItem('theme');
@@ -42,8 +39,8 @@ export default function App() {
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'browser', label: 'Extension', icon: Globe },
       { id: 'cli', label: 'CLI Tool', icon: Terminal },
-      { id: 'team', label: 'Tim Kami', icon: Users },
-      { id: 'about', label: 'Tentang', icon: Info },
+      { id: 'team', label: 'Team', icon: Users },
+      { id: 'about', label: 'About', icon: Info },
    ];
 
    const handleNavClick = (viewId: string) => {
@@ -55,28 +52,27 @@ export default function App() {
    return (
       <div className="flex flex-col md:flex-row h-screen bg-gray-50 dark:bg-[#09090b] text-gray-900 dark:text-white font-sans overflow-hidden transition-colors duration-300">
 
-         {/* MOBILE HEADER - PURE CSS ANIMATION (Tanpa Javascript) */}
+         {/* Mobile header */}
          <div
             className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/95 dark:bg-[#121214]/95 border-b border-gray-200/50 dark:border-gray-800/50 flex items-center justify-between px-4 z-50 shadow-sm transition-transform duration-300 ${hideMobileNav ? '-translate-y-full' : 'translate-y-0'}`}
          >
             <div className="flex items-center gap-3">
-               <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain" />
+               <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-white ring-1 ring-gray-200 dark:ring-gray-700 shrink-0"><img src="/logo.png" alt="Sidiktaut logo" className="w-7 h-7 object-contain" /></span>
                <div className="flex flex-col justify-center">
                   <span className="font-bold text-lg leading-none">SidikTaut</span>
-                  <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 tracking-widest uppercase">Link Analyzer</span>
+                  <span className="text-[10px] font-bold text-gray-600 dark:text-gray-300 tracking-widest uppercase">Link Analyzer</span>
                </div>
             </div>
             <button onClick={() => setMobileMenuOpen(true)} className="p-2"><Menu size={24} /></button>
          </div>
 
-         {/* MOBILE DRAWER - PURE CSS */}
-         {/* OVERLAY BACKGROUND */}
+         {/* Mobile drawer */}
          <div
             className={`fixed inset-0 z-[60] bg-black/60 md:hidden transition-opacity duration-300 ${mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
             onClick={() => setMobileMenuOpen(false)}
          />
 
-         {/* SIDEBAR PANEL */}
+
          <div
             className={`fixed top-0 right-0 z-[70] w-64 h-full bg-white dark:bg-[#121214] border-l border-gray-100 dark:border-gray-800 flex flex-col md:hidden shadow-2xl transition-transform duration-300 will-change-transform ${mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}
          >
@@ -98,15 +94,15 @@ export default function App() {
             </div>
          </div>
 
-         {/* SIDEBAR DESKTOP */}
+         {/* Desktop sidebar */}
          <aside className={`hidden md:flex flex-col border-r border-gray-100 dark:border-gray-800 bg-white dark:bg-[#121214] transition-all duration-300 ${sidebarCollapsed ? 'w-20' : 'w-64'}`}>
             <div className={`h-20 flex items-center border-b border-gray-50 dark:border-gray-800/50 ${sidebarCollapsed ? 'justify-center' : 'justify-between px-6'}`}>
                {!sidebarCollapsed && (
                   <div className="flex items-center gap-3 overflow-hidden">
-                     <div className="shrink-0"><img src="/logo.png" alt="Logo" className="w-10 h-10 object-contain" /></div>
+                     <div className="shrink-0 flex items-center justify-center w-11 h-11 rounded-xl bg-white ring-1 ring-gray-200 dark:ring-gray-700"><img src="/logo.png" alt="Sidiktaut logo" className="w-8 h-8 object-contain" /></div>
                      <div className="flex flex-col justify-center">
                         <span className="font-black text-xl tracking-tight whitespace-nowrap text-gray-900 dark:text-white leading-none">SidikTaut</span>
-                        <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 tracking-widest uppercase mt-0.5">Link Analyzer</span>
+                        <span className="text-[10px] font-bold text-gray-600 dark:text-gray-300 tracking-widest uppercase mt-0.5">Link Analyzer</span>
                      </div>
                   </div>
                )}
@@ -127,7 +123,7 @@ export default function App() {
             </div>
          </aside>
 
-         {/* MAIN CONTENT */}
+         {/* Main content */}
          <main className="flex-1 overflow-y-auto pt-20 md:pt-8 px-4 md:px-8 pb-12 relative z-0">
             <div className="absolute inset-0 bg-transparent pointer-events-none -z-10" />
             <div className="max-w-5xl mx-auto min-h-[90vh] flex flex-col relative z-10">
@@ -145,8 +141,6 @@ export default function App() {
                      {activeView === 'about' && <AboutView />}
                   </Suspense>
                </div>
-               
-               {/* Footer dihapus dari dashboard utama, dipindah ke halaman About */}
             </div>
          </main>
       </div>

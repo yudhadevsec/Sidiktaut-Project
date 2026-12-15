@@ -6,15 +6,13 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,
-    host: '0.0.0.0', // Tetap pertahankan ini biar akses lokal gampang
-    // 🗑️ PROXY KITA HAPUS TOTAL (Karena kita sudah handle URL di api.ts)
+    host: '0.0.0.0',
   },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
     }
   },
-  // Tambahan penting buat Extension build (Opsional tapi Recommended)
   build: {
     outDir: 'dist',
     rollupOptions: {

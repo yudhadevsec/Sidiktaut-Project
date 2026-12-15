@@ -1,95 +1,46 @@
-# SidikTaut Web
+# Sidiktaut Web
 
-**SidikTaut Web** adalah program utama untuk menganalisis keamanan tautan. Bagian ini terdiri dari dua komponen yang harus dijalankan secara bersamaan:
-1.  **Backend (Python Flask):** Otak sistem yang terhubung ke VirusTotal.
-2.  **Frontend (React + Vite):** Tampilan interface yang digunakan pengguna.
+React frontend in `frontend/` and Flask backend in `backend/`. The
+frontend calls the backend, and only the backend holds the VirusTotal key.
 
----
+## Run locally
 
-## Persiapan (Dependencies)
+Backend:
 
-Pastikan di komputer kamu sudah terinstall:
-* **Python** (v3.8 ke atas)
-* **Node.js** (v16 ke atas)
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # set VT_API_KEY in .env
+python app.py
+```
 
----
+Health check: http://127.0.0.1:5000/ returns
+`{"status": "ok", "service": "sidiktaut-backend"}`.
 
-## Cara Menjalankan (Step-by-Step)
+Frontend, in a second terminal:
 
-Untuk menjalankan web ini, kamu membutuhkan **2 Terminal** yang aktif bersamaan.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-### TERMINAL 1: Menyalakan Backend
+Open http://localhost:3000. Development builds call
+http://127.0.0.1:5000, production builds call the PythonAnywhere backend.
 
-Backend bertugas memproses data. Jangan tutup terminal ini selama web digunakan.
+## Checks
 
-1.  Buka terminal, masuk ke folder backend:
-    ```bash
-    cd backend
-    ```
-2.  Install library Python (hanya perlu sekali di awal):
-    ```bash
-    pip install -r requirements.txt
-    ```
-3.  **WAJIB:** Buat file baru bernama `.env` di dalam folder `backend/`, lalu isi dengan API Key VirusTotal kamu:
-    ```text
-    VT_API_KEY=masukkan_api_key_kamu_disini
-    FLASK_DEBUG=True
-    PORT=5000
-    ```
-4.  Jalankan server:
-    ```bash
-    python app.py
-    ```
-   **✅ Indikator Sukses:** Jika berhasil, Muncul tulisan `Running on http://127.0.0.1:5000`.
+```bash
+cd frontend
+npm run typecheck
+npm run build
+```
 
----
+## Deployment
 
-### TERMINAL 2: Menyalakan Frontend
-
-Buka terminal baru atau terminal kedua (klik tombol `+` di terminal VS Code) untuk menjalankan tampilan web.
-
-1. Masuk ke folder frontend/services/api.ts:
-   Ubah dari false menjadi true seperti dibawah
-    ```bash
-    const IS_DEV = true;
-    ```
-2.  Masuk ke folder frontend:
-    ```bash
-    cd frontend
-    ```
-
-3.  Install library JavaScript (hanya perlu sekali di awal):
-    ```bash
-    npm install
-    ```
-4.  Jalankan web:
-    ```bash
-    npm run dev
-    ```
-    ✅ **Indikator Sukses:** Jika berhasil Muncul tulisan `Local: http://localhost:3000`.
-
----
-
-## Cara Menggunakan
-
-1.  Buka browser (Chrome/Edge/Firefox).
-2.  Akses alamat: **`http://localhost:3000`**
-3.  Masukkan link yang ingin diperiksa di kolom pencarian.
-4.  Klik tombol **SCAN**.
-    * *Scan Awal:* Butuh waktu 3-5 detik (Request ke API).
-    * *Scan Ulang:* Instan (Mengambil data dari Cache).
-
----
-
-## Solusi Masalah (Troubleshooting)
-
-* **Error "Network Error" saat Scan:**
-    Cek **Terminal 1 (Backend)**. Pastikan server Python masih menyala dan tidak error. Frontend tidak bisa bekerja tanpa Backend.
-
-* **Error "Module not found":**
-    Artinya ada library yang belum terinstall.
-    * Di Backend: Jalankan `pip install -r requirements.txt`
-    * Di Frontend: Jalankan `npm install`
-
-* **Tampilan Web Kosong/Putih:**
-    Coba refresh browser atau matikan Frontend di Terminal 2 (`Ctrl+C`), lalu jalankan ulang `npm run dev`.
+Vercel root directory is `sidiktaut_web`. Install, build, and output
+settings live in `vercel.json` in this folder. The backend deploys
+manually on PythonAnywhere: pull, install requirements, reload the web
+app, keep Force HTTPS on. See the root README for the full picture.
