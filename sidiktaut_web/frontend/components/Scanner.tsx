@@ -477,12 +477,20 @@ function ScannerBlock({ title, subtitle, onModalChange }: any) {
                   <h3 className="font-bold text-sm mb-6 flex items-center gap-2 text-gray-900 dark:text-white pb-3 border-b border-gray-100 dark:border-gray-800">
                     <Briefcase className="text-gray-900 dark:text-white" size={18} /> About this domain
                   </h3>
-                  {result.whois ? (
+                  {result.whois?.available ? (
                     <div className="space-y-4">
-                      <div className="flex items-center gap-3 p-4 bg-gray-50/80 dark:bg-black/20 rounded-2xl border border-gray-100/50 dark:border-white/5">
-                        <div className="p-2 rounded-xl bg-gray-100 text-gray-900 dark:bg-white/10 dark:text-white"><Clock size={20} /></div>
-                        <div><p className="font-black text-gray-900 dark:text-white text-lg">{result.whois.age_days} days</p><p className="text-xs font-bold text-gray-500">Domain age</p></div>
-                      </div>
+                      {result.whois.age_days != null && (
+                        <div className="flex items-center gap-3 p-4 bg-gray-50/80 dark:bg-black/20 rounded-2xl border border-gray-100/50 dark:border-white/5">
+                          <div className="p-2 rounded-xl bg-gray-100 text-gray-900 dark:bg-white/10 dark:text-white"><Clock size={20} /></div>
+                          <div><p className="font-black text-gray-900 dark:text-white text-lg">{result.whois.age_days} days</p><p className="text-xs font-bold text-gray-500">Domain age</p></div>
+                        </div>
+                      )}
+                      {result.whois.registrar && (
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Registrar</span>
+                          <span className="text-xs font-bold text-gray-900 dark:text-white text-right max-w-[180px] truncate" title={result.whois.registrar}>{result.whois.registrar}</span>
+                        </div>
+                      )}
 
                       <div className="bg-gray-50/80 dark:bg-black/20 p-4 rounded-2xl border border-gray-100/50 dark:border-white/5 flex items-center gap-3 justify-between group">
                         <div className="flex items-center gap-3 overflow-hidden">
@@ -504,7 +512,12 @@ function ScannerBlock({ title, subtitle, onModalChange }: any) {
                       </div>
 
                     </div>
-                  ) : <div className="text-center py-4 text-gray-400 text-sm font-bold bg-gray-50 dark:bg-white/5 rounded-sm border border-dashed border-gray-200 dark:border-gray-800">Whois data not available</div>}
+                  ) : (
+                    <div className="text-center py-4 px-4 text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-white/5 rounded-sm border border-dashed border-gray-200 dark:border-gray-800">
+                      <p className="text-sm font-bold">Whois unavailable</p>
+                      <p className="text-xs mt-1">{result.whois?.note || 'Whois lookup unavailable from this server'}</p>
+                    </div>
+                  )}
 
 
                   <div className="mt-6 border-t border-gray-100 dark:border-gray-800/50 pt-6">
@@ -513,23 +526,32 @@ function ScannerBlock({ title, subtitle, onModalChange }: any) {
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Certificate status</span>
-                          {result.ssl_info.valid ? (
+                          {result.ssl_info.valid === true ? (
                             <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-1 bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded-sm uppercase"><Check size={12} /> Valid</span>
-                          ) : (
+                          ) : result.ssl_info.valid === false ? (
                             <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-1 bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 rounded-sm uppercase"><XCircle size={12} /> Invalid</span>
+                          ) : (
+                            <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-1 bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300 rounded-sm uppercase"><Clock size={12} /> Not checked</span>
                           )}
                         </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Issuer</span>
-                          <span className="text-xs font-bold text-gray-900 dark:text-white text-right max-w-[150px] truncate" title={result.ssl_info.issuer}>{result.ssl_info.issuer}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Days remaining</span>
-                          <span className="text-xs font-bold text-gray-900 dark:text-white">{result.ssl_info.days_left} days</span>
-                        </div>
+                        {result.ssl_info.issuer && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Issuer</span>
+                            <span className="text-xs font-bold text-gray-900 dark:text-white text-right max-w-[150px] truncate" title={result.ssl_info.issuer}>{result.ssl_info.issuer}</span>
+                          </div>
+                        )}
+                        {result.ssl_info.days_left != null && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Days remaining</span>
+                            <span className="text-xs font-bold text-gray-900 dark:text-white">{result.ssl_info.days_left} days</span>
+                          </div>
+                        )}
+                        {result.ssl_info.valid == null && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{result.ssl_info.note || 'Certificate check unavailable from this server'}</p>
+                        )}
                       </div>
                     ) : (
-                      <div className="text-center py-4 text-gray-400 text-[10px] font-bold uppercase bg-gray-50 dark:bg-white/5 rounded-sm">No HTTPS certificate</div>
+                      <div className="text-center py-4 text-gray-500 dark:text-gray-400 text-[10px] font-bold uppercase bg-gray-50 dark:bg-white/5 rounded-sm">Certificate not checked</div>
                     )}
                   </div>
                 </div>

@@ -132,6 +132,13 @@ def check_typosquatting(domain):
     return None
 
 def get_ssl_info(hostname):
+    # Three states, kept apart on purpose:
+    #   valid True  - handshake succeeded, certificate verified.
+    #   valid False - the certificate itself failed verification.
+    #   valid None  - the check could not run (timeout, DNS, refused
+    #                 connection, restricted outbound socket). That says
+    #                 nothing about the certificate, so it must never be
+    #                 reported as invalid.
     try:
         hostname = hostname.replace("www.", "")
         context = ssl.create_default_context()
@@ -145,14 +152,50 @@ def get_ssl_info(hostname):
                 return {
                     "valid": True,
                     "issuer": issuer_cn,
-                    "days_left": days_left
+                    "days_left": days_left,
+                    "note": None
                 }
-    except Exception as e:
+    except ssl.SSLCertVerificationError:
         return {
             "valid": False,
-            "issuer": str(e) if "certificate" in str(e).lower() else "N/A",
-            "days_left": 0
+            "issuer": None,
+            "days_left": None,
+            "note": "Certificate verification failed"
         }
+    except Exception:
+        # Never leak the raw exception text to the client.
+        return {
+            "valid": None,
+            "issuer": None,
+            "days_left": None,
+            "note": "Certificate check unavailable from this server"
+        }
+
+def get_whois_info(domain):
+    # Always return a structure. available False with a note tells the UI
+    # why there is no data instead of a bare null with no explanation.
+    unavailable = {
+        "available": False,
+        "age_days": None,
+        "created_date": None,
+        "registrar": None,
+        "note": "Whois lookup unavailable from this server"
+    }
+    try:
+        w = whois.whois(domain)
+        date = w.creation_date[0] if isinstance(w.creation_date, list) else w.creation_date
+        registrar = str(w.registrar) if w.registrar else None
+        if not date and not registrar:
+            return unavailable
+        return {
+            "available": True,
+            "age_days": (datetime.now() - date.replace(tzinfo=None)).days if date else None,
+            "created_date": date.strftime('%Y-%m-%d') if date else None,
+            "registrar": registrar,
+            "note": None
+        }
+    except Exception:
+        return unavailable
 
 def trace_redirects(url):
     session = requests.Session()
@@ -258,17 +301,8 @@ def scan_url():
         # The web UI shows risk as 100 minus this reputation score.
         trust_score = max(0, 100 - (malicious * 20) - (suspicious * 10)) if total > 0 else 0
 
-        whois_data = None
         domain = target_url.replace("https://", "").replace("http://", "").split('/')[0]
-        try:
-            w = whois.whois(domain)
-            date = w.creation_date[0] if isinstance(w.creation_date, list) else w.creation_date
-            whois_data = {
-                "age_days": (datetime.now() - date.replace(tzinfo=None)).days if date else "Unknown",
-                "created_date": date.strftime('%Y-%m-%d') if date else "N/A",
-                "registrar": str(w.registrar)
-            }
-        except: pass
+        whois_data = get_whois_info(domain)
 
         ssl_data = get_ssl_info(domain)
         typo_match = check_typosquatting(domain)

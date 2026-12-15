@@ -19,14 +19,20 @@ export interface ScanResponse {
   sha256?: string;
   error?: string;
   whois?: {
-    age_days: number | string;
-    created_date: string;
-    registrar: string;
+    // available false means the lookup could not run, note says why.
+    available: boolean;
+    age_days: number | null;
+    created_date: string | null;
+    registrar: string | null;
+    note?: string | null;
   } | null;
   ssl_info?: {
-    valid: boolean;
-    issuer: string;
-    days_left: number;
+    // true: verified. false: certificate failed verification.
+    // null: check could not run, not a verdict on the certificate.
+    valid: boolean | null;
+    issuer: string | null;
+    days_left: number | null;
+    note?: string | null;
   } | null;
   typosquatting?: string | null;
   details?: Array<{
